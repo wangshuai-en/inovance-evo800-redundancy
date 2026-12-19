@@ -1,0 +1,14 @@
+# Local official PDFs: do not redistribute vendor manuals
+docs/**/*.pdf
+docs/**/*.PDF
+**/*.pdf
+
+# Per-machine manual locator (copy docs/library.local.example.json to root)
+/library.local.json
+
+# Python / OS / local build artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+dist/

@@ -1,0 +1,5 @@
+{
+  "_说明": "复制本文件到技能根目录并改名为 library.local.json，再把路径改成你本机的官方PDF位置。该文件已被.gitignore忽略，不要提交。相对路径以技能根目录为基准。",
+  "evo800DocRoot": "docs/EVO800",
+  "ifaManual": "docs/iFA/iFA信息系统-中文_A20_20261216.pdf"
+}
