@@ -1,6 +1,6 @@
 ---
 name: inovance-evo800-redundancy
-description: 汇川 EVO800 系列大型冗余 PLC 的中文学习与工程助手：依据本地官方手册解释冗余架构、选型与 BOM、硬件组态、iFA Evolution 下载调试、主备切换试验和故障诊断。用户提到汇川冗余 PLC、EVO800/EVO810/EVO820、EVO800-RM、冗余机架、主备切换、DLR/PRP 或 iFA 冗余工程时使用；不用于其他品牌或其他汇川系列，不直接操作真实 PLC。
+description: 汇川 EVO800 系列大型冗余 PLC 的中文学习与工程助手：依据官方手册解释冗余架构、选型/BOM、硬件组态、iFA Evolution 编程基础与下载调试、主备切换试验、诊断维护及 Hi80 分布式 IO 配套要点。用户提到汇川冗余 PLC、EVO800/EVO810/EVO820、EVO800-RM、冗余机架、主备切换、DLR/PRP、iFA 编程、LD/ST/CFC/SFC 或 Hi80 IO 时使用；不用于其他品牌或其他汇川系列，不直接操作真实 PLC。
 ---
 
 # 汇川 EVO800 系列大型冗余 PLC 助手
@@ -9,8 +9,8 @@ description: 汇川 EVO800 系列大型冗余 PLC 的中文学习与工程助手
 
 ## 适用范围与证据基线
 
-- 适用：汇川 **EVO800 系列**大型冗余 PLC（控制模块 EVO820 系列，冗余模块 EVO800-RM，机架 RK 系列，电源 PS-S3R5，iFA Evolution）。用户问其他汇川系列（EVO500/700、EVO1000EF、变频器、伺服等）时，说明本技能只直接覆盖 EVO800 冗余，不要套用本文数值。
-- 资料基线：基于[汇川官网 EVO800 产品页（productId=765）](https://www.inovance.com/portal/product/details?productId=765) 的公开资料整理，版本快照日期 **2026-12-19**。正文依据是 12 份 EVO800 官方 PDF（共 1071 页）与 iFA 中文信息系统手册 A20（5174 页；英文版 6097 页仅作术语对照）。本技能**不附带厂商 PDF**，下载与放置说明见 [references/source-index.md](references/source-index.md) 和仓库 `README.md`。
+- 适用：汇川 **EVO800 系列**大型冗余 PLC（控制模块 EVO820 系列，冗余模块 EVO800-RM，机架 RK 系列，电源 PS-S3R5，iFA Evolution），以及官方产品页直接链接的配套 **Hi80 分布式 IO**（仅作 EVO800 冗余的配套手册地图/要点，不是安全 PLC 手册）。用户问其他汇川系列（EVO500/700、EVO1000EF、变频器、伺服等）时，说明本技能只直接覆盖 EVO800 冗余及其配套 Hi80，不要套用本文数值。
+- 资料基线：基于[汇川官网 EVO800 产品页（productId=765）](https://www.inovance.com/portal/product/details?productId=765) 与配套 [Hi80 产品页（productId=805）](https://www.inovance.com/portal/product/details?productId=805) 的公开资料整理，版本快照日期 **2026-12-19**。正文依据：12 份 EVO800 官方 PDF（1071 页）、iFA 中文信息系统手册 A20（5174 页；英文 6097 页仅作对照；官网分类“编程手册”）、22 份 Hi80 技术手册（1226 页；另有1份保修卡不解析）。本技能**不附带厂商 PDF**，下载与放置见 [references/source-index.md](references/source-index.md)、[references/hi80-io.md](references/hi80-io.md) §6 和仓库 `README.md`。
 - 所有页码均为对应**独立 PDF 的 PDF 页序**（本套独立手册的页脚印刷页码与 PDF 页序一致）。合并手册 `19012795` 的页码体系不同，引用合集时必须单独标明“合集”。
 - 版本边界：以上是编写时的版本快照，不自动等于厂商最新版。涉及采购、投标、验收的硬指标，按具体型号/固件版本回到正式手册或向汇川确认；不要用宣传彩页代替设备手册。
 
@@ -25,6 +25,8 @@ description: 汇川 EVO800 系列大型冗余 PLC 的中文学习与工程助手
 | iFA 的 DLR 环网管理、主备状态、PRP 监视、冗余功能块 | [references/ifa-operations.md](references/ifa-operations.md) |
 | 从零学习、安排学习顺序、准备项目使用 | [references/learning-path.md](references/learning-path.md) |
 | 切换试验/调试验收记录 | [references/acceptance-checklist.md](references/acceptance-checklist.md) |
+| 学 iFA 编程：变量、PRG/FB/FUN、LD/ST/CFC/SFC、任务、编译下载调试 | [references/ifa-programming-basics.md](references/ifa-programming-basics.md) |
+| EVO800 的远程 IO：Hi80 手册地图、与冗余系统的关系、EIP/配置/热插拔 | [references/hi80-io.md](references/hi80-io.md) |
 | 需要全文搜索原始 PDF | 运行 `scripts/search-docs.ps1 -Query "<关键词>"`，见脚本内用法 |
 
 ## 工作流程
@@ -48,6 +50,9 @@ description: 汇川 EVO800 系列大型冗余 PLC 的中文学习与工程助手
 - **两根主备同步光纤全断时不会切换**：系统保持当前主备状态，但失去冗余状态并报警。[SYS p34–35]
 - DLR 走 EtherNet/IP，需要支持 DLR 的**管理型交换机**；手册的“≤3ms”有“环网设备≤50 个”的实测条件。PRP 当前只有**以太网扩展模块 EVO800-CM-EN**支持，需要物理独立的 LAN A/LAN B。[SYS p20、p24、p28–29、p74；CM p17、p24]
 - 固件升级主备要分别升级且**最终版本一致**；升级时按手册要求断开冗余模块间光纤；升级中断电可能造成不可恢复故障。[SYS p216–219；IFA-CN p1853–1855]
+- **编程语言不要记混**：标准 EVO800 的 iFA §9.1 教的是 LD、ST、CFC、SFC（SFC 只有 FB 类型支持）；FBD/功能块图在安全 PLC 章节，别直接说 EVO800 标准程序支持 FBD。[IFA-CN p326、p357、p379、p408–409]
+- **任务必须分配程序才会运行、才会被编译检查**；EVO800 冗余模式只支持周期/惯性滑行任务、优先级 0–15、不支持多核专家模式。[IFA-CN p486–489、p709；CM p23]
+- **Hi80 通信接口模块手册明确标注 A/B 主备“暂不支持冗余”**（标准型 H80EIP p18、基础型 H80EIP-B p19；原版快速入门 QS p62–63 §4.2.2 / ALL p111 也已有该提醒），而 H80SYS p79 仍有冗余接口 LED 文字——存在口径冲突，需向汇川确认；EVO800 CPU 冗余不等于 Hi80 接口或 IO 通道冗余。[references/hi80-io.md](references/hi80-io.md)
 
 ## 常用回答模板
 
@@ -61,8 +66,10 @@ description: 汇川 EVO800 系列大型冗余 PLC 的中文学习与工程助手
 # 先把官方 PDF 放到技能目录 docs\ 下（本仓库不附带 PDF），或加 -DocRoot 指定路径
 # 搜索 EVO800 硬件手册（首次会自动提取 PDF 文本到用户临时缓存）
 powershell -NoProfile -ExecutionPolicy Bypass -File "<技能目录>\scripts\search-docs.ps1" -Query "光纤"
+# 搜索 Hi80 配套手册
+powershell -NoProfile -ExecutionPolicy Bypass -File "<技能目录>\scripts\search-docs.ps1" -Query "暂不支持冗余" -Scope Hi80
 # 搜索 iFA 中文手册（5174 页；有 pdftotext 时首次约60秒，之后走缓存）
 powershell -NoProfile -ExecutionPolicy Bypass -File "<技能目录>\scripts\search-docs.ps1" -Query "GetSystemRedundancyMode" -Scope iFA
 ```
 
-检索是可选的离线增强：需要 Windows PowerShell 5.1+ 与 Python 3；优先用系统 `pdftotext`（较快，Git for Windows 自带即可），没有时回退到 `pip install pypdf`。手册可放在技能目录 `docs\EVO800\` 与 `docs\`，也可用 `-DocRoot` / `-IfaManual` / 环境变量指定；最省事的本机配置是复制 `docs\library.local.example.json` 为技能根目录的 `library.local.json` 并填路径（该文件已被 `.gitignore` 忽略，不会上传）。详见 [README.md](README.md) 和 [docs/使用说明.md](docs/使用说明.md)。脚本不可用时直接读 `references/` 即可；不要因为工具缺失而编造页码。
+检索是可选的离线增强：需要 Windows PowerShell 5.1+ 与 Python 3；优先用系统 `pdftotext`（较快，Git for Windows 自带即可），没有时回退到 `pip install pypdf`。手册可放在技能目录 `docs\EVO800\`、`docs\Hi80\`、`docs\iFA\`（iFA 可放 `docs\` 下），也可用 `-DocRoot` / `-Hi80DocRoot` / `-IfaManual` / 环境变量指定；最省事的本机配置是复制 `docs\library.local.example.json` 为技能根目录的 `library.local.json` 并填路径（该文件已被 `.gitignore` 忽略，不会上传）。`-Scope` 支持 EVO800 / Hi80 / iFA / All。详见 [README.md](README.md) 和 [docs/使用说明.md](docs/使用说明.md)。脚本不可用时直接读 `references/` 即可；不要因为工具缺失而编造页码。

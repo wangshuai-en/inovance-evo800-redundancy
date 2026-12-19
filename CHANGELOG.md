@@ -2,6 +2,27 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 的基本格式（主版本.次版本.修订号）。
 
+## v1.1.0 — 2026-12-19
+
+按用户要求继续从汇川官网补充官方资料，并把技能从“冗余知识”扩展到“冗余 + iFA 编程基础 + Hi80 配套 IO”。
+
+### 新增
+
+- **`references/ifa-programming-basics.md`**：基于官方 iFA 信息系统中文 A20（官网“编程手册”分类）的编程入口地图。覆盖变量作用域（全局/SYS_VAR、本地、临时、静态、输入输出等）、程序块 PRG/FB/FUN/METH、LD/ST/CFC/SFC 的定位与创建限制、任务配置、编译、下载/在线、调试/仿真注意和章节页码。
+- **`references/hi80-io.md`**：EVO800 配套 Hi80 分布式 IO 的系统概述、组件、EtherNet/IP 速率/规格/拓扑、iFA 组态步骤、诊断/热插拔、手册冲突和全部 22 份技术手册索引；另记录了 1 份加密保修卡（不解析）。
+- 关键编程提醒：标准 EVO800 的 iFA §9.1 教的是 LD/ST/CFC/SFC（SFC 仅 FB 类型支持）；FBD/功能块图出现在安全 PLC 章节，勿混。程序不分配到任务既不运行也不被编译检查；EVO800 冗余任务仅支持周期/惯性滑行、优先级 0–15、不支持专家模式；手册还明确指出冗余模式与单机模式的任务行为差异。[IFA-CN p326–409、p486–492、p709；CM p23]
+- Hi80 关键口径：`Hi80-RTU-EIP` 和 `Hi80-RTU-EIP-B00` 设备手册的 A/B 主备灯注明“暂不支持冗余”，原版基线的官方快速入门 §4.2.2（QS p62–63、ALL p111）也已有该提醒，v1.0 未单独强调；而 H80SYS p79 仍有冗余通信接口 LED 文字——列为待汇川确认的冲突，并明确“EVO800 CPU 冗余不等于 Hi80 通信接口/IO 通道冗余”。[H80EIP p18；H80EIP-B p19；QS p62–63；H80SYS p79]
+- `scripts/search-docs.ps1` 新增 `-Scope Hi80`，`All` 现在包括 EVO800 + Hi80 + iFA；新增 `-Hi80DocRoot`、`INOVANCE_HI80_DOCS`、`library.local.json:hi80DocRoot` 及 `docs\Hi80` 默认位置。原有 EVO800/iFA 用法保持兼容。
+- `README.md`、`docs/使用说明.md`、`docs/library.local.example.json`、`SKILL.md`、`source-index.md`、`learning-path.md`、`system-and-selection.md`、`configuration-and-commissioning.md` 同步更新到 v1.1.0；新增 Gitee 镜像地址。
+- 官网核对与归档补充（资料库不在仓库内）：复核 EVO800 productId=765 当前68条清单，补下载旧版 `iFA Evolution-V1.5.2.5.exe`（1,422,071,176字节，签名 Valid，Inovance）；从配套 Hi80 productId=805 下载新增23份 PDF（22份技术手册1226页 + 1份保修卡；约515.8MB），与 EVO800 页重复的文档未重复保存。5份 CE/GB40050 证书因官网下载接口要求登录，未下载，也不是手册正文依据。技能仓库仍不含任何厂商 PDF。
+
+### 未验证 / 边界
+
+- 没有实际安装/运行 iFA，也没有用真实 EVO800/Hi80 硬件验证；编程参考为手册路径地图，不替代完整语法/指令教程和现场调试。
+- iFA 手册提到 PLC 仿真/PLCSIM 模式，但没有在该节确认 EVO800 冗余系统可完整仿真；技能已标注需验证，不承诺可用。
+- 证书文件、Hi80 EPLAN/CAD、重复的 iFA 安装包未纳入本版技能；它们不影响已验证的手册引用。
+- v1.0.x 的全部边界（EVO810 不支持双机架冗余、20ms 表述冲突、双光纤全断不切换、下载仅主机、未做实机试验等）继续有效。
+
 ## v1.0.0 — 2026-12-19
 
 首个公开发行版。

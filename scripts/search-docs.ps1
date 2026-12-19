@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    在本地汇川 EVO800 官方 PDF（可选 iFA 中文手册）中按关键词定位 PDF 页码。
+    在本地汇川 EVO800 / 配套 Hi80 / iFA 官方 PDF 中按关键词定位 PDF 页码。
 
 .DESCRIPTION
     只读原始 PDF，不改手册。首次搜索某份 PDF 时用 pdftotext（若找到）或
@@ -16,6 +16,13 @@
       4. 技能目录下 docs\EVO800、docs、manuals 等标准位置
       DocRoot 可以是包含 12 份 PDF 的目录，或包含 01_手册与选型资料 子目录的上层目录。
 
+    找 Hi80 手册的顺序：
+      1. -Hi80DocRoot 参数
+      2. 环境变量 INOVANCE_HI80_DOCS
+      3. 技能目录下 library.local.json 的 hi80DocRoot
+      4. 技能目录下 docs\Hi80、docs 等标准位置
+      目录需含 19012789-*.pdf；也可指向其上层（自动进入 01_手册与选型资料）。
+
     找 iFA 中文手册的顺序：
       -IfaManual 参数 → 环境变量 INOVANCE_IFA_MANUAL → library.local.json 的 ifaManual
       → 技能目录 docs\ 下递归查找 iFA信息系统-中文*.pdf
@@ -24,11 +31,15 @@
     关键词；中文如 "光纤"、"强制切换"；英文如 "GetSystemRedundancyMode"。
 
 .PARAMETER Scope
-    EVO800 = 12 份独立手册（默认，首次约2–3分钟，之后有缓存很快）；iFA = iFA 中文
-    信息系统手册（5174页，用 pdftotext 首次约60秒）；All = 两者。
+    EVO800 = 12 份 EVO800 独立手册（默认）；Hi80 = docs\Hi80 或 -Hi80DocRoot 下的
+    Hi80 配套手册（需至少含 19012789-*.pdf）；iFA = iFA 中文信息系统手册（5174页）；
+    All = EVO800 + Hi80 + iFA。
 
 .PARAMETER DocRoot
     可选：EVO800 PDF 所在目录（含 19012752-*.pdf，或其上层含 01_手册与选型资料）。
+
+.PARAMETER Hi80DocRoot
+    可选：Hi80 PDF 所在目录（含 19012789-*.pdf，或其上层含 01_手册与选型资料）。
 
 .PARAMETER IfaManual
     可选：iFA 中文手册 PDF（iFA信息系统-中文_A20_20261216.pdf）的路径。
@@ -48,14 +59,16 @@
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File search-docs.ps1 -Query "光纤"
+    powershell -NoProfile -ExecutionPolicy Bypass -File search-docs.ps1 -Query "暂不支持冗余" -Scope Hi80
     powershell -NoProfile -ExecutionPolicy Bypass -File search-docs.ps1 -Query "GetSystemRedundancyMode" -Scope iFA
     powershell -NoProfile -ExecutionPolicy Bypass -File search-docs.ps1 -Query "冗余 切换" -DocRoot "D:\汇川资料\01_手册与选型资料"
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)][string]$Query,
-    [ValidateSet('EVO800', 'iFA', 'All')][string]$Scope = 'EVO800',
+    [ValidateSet('EVO800', 'Hi80', 'iFA', 'All')][string]$Scope = 'EVO800',
     [string]$DocRoot,
+    [string]$Hi80DocRoot,
     [string]$IfaManual,
     [string]$PythonPath,
     [string]$PdftotextPath,
@@ -87,6 +100,12 @@ function Test-DocRoot([string]$PathText) {
     return @(Get-ChildItem -LiteralPath $PathText -Filter '19012752-*.pdf' -File -ErrorAction SilentlyContinue).Count -gt 0
 }
 
+function Test-Hi80Root([string]$PathText) {
+    if ([string]::IsNullOrWhiteSpace($PathText)) { return $false }
+    if (-not (Test-Path -LiteralPath $PathText -PathType Container)) { return $false }
+    return @(Get-ChildItem -LiteralPath $PathText -Filter '19012789-*.pdf' -File -ErrorAction SilentlyContinue).Count -gt 0
+}
+
 function Get-ShortHash([string]$Text) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
@@ -97,6 +116,8 @@ function Get-ShortHash([string]$Text) {
 
 # ---------- 定位 EVO800 手册目录（仅 EVO800 / All 范围需要） ----------
 $needEvo800 = ($Scope -eq 'EVO800' -or $Scope -eq 'All')
+$needHi80 = ($Scope -eq 'Hi80' -or $Scope -eq 'All')
+$needIfa = ($Scope -eq 'iFA' -or $Scope -eq 'All')
 if ($needEvo800 -and -not $DocRoot) {
     $candidates = New-Object System.Collections.Generic.List[string]
     if ($env:INOVANCE_EVO800_DOCS) { $candidates.Add($env:INOVANCE_EVO800_DOCS) }
@@ -125,8 +146,36 @@ if ($needEvo800) {
     }
 }
 
+# ---------- 定位 Hi80 配套手册目录（仅 Hi80 / All 范围需要） ----------
+if ($needHi80 -and -not $Hi80DocRoot) {
+    $h80Candidates = New-Object System.Collections.Generic.List[string]
+    if ($env:INOVANCE_HI80_DOCS) { $h80Candidates.Add($env:INOVANCE_HI80_DOCS) }
+    if ($localConfig -and $localConfig.hi80DocRoot) { $h80Candidates.Add([string]$localConfig.hi80DocRoot) }
+    foreach ($rel in @('docs\Hi80', 'docs\Hi80\01_手册与选型资料', 'docs\01_手册与选型资料', 'docs', 'manuals\Hi80', 'manuals')) {
+        $h80Candidates.Add((Join-Path $skillRoot $rel))
+    }
+    foreach ($cand in $h80Candidates) {
+        $resolved = Resolve-SkillPath $cand
+        if (-not $resolved) { continue }
+        if (Test-Hi80Root $resolved) { $Hi80DocRoot = $resolved; break }
+        $sub = Join-Path $resolved '01_手册与选型资料'
+        if (Test-Hi80Root $sub) { $Hi80DocRoot = $sub; break }
+    }
+    if (-not $Hi80DocRoot) {
+        throw '找不到 Hi80 手册目录。请把官方 PDF 放到技能目录 docs\Hi80\，或用 -Hi80DocRoot 指定含 19012789-*.pdf 的目录（也可设置环境变量 INOVANCE_HI80_DOCS）。只搜 EVO800 时请用 -Scope EVO800。'
+    }
+}
+if ($needHi80) {
+    $Hi80DocRoot = Resolve-SkillPath $Hi80DocRoot
+    if (-not (Test-Hi80Root $Hi80DocRoot)) {
+        $sub = Join-Path $Hi80DocRoot '01_手册与选型资料'
+        if (Test-Hi80Root $sub) { $Hi80DocRoot = $sub }
+        else { throw "Hi80DocRoot 不像 Hi80 手册目录（缺少 19012789-*.pdf）：$Hi80DocRoot" }
+    }
+}
+
 # ---------- 定位 iFA 中文手册 ----------
-if (-not $IfaManual -and ($Scope -eq 'iFA' -or $Scope -eq 'All')) {
+if (-not $IfaManual -and $needIfa) {
     $ifaCandidates = New-Object System.Collections.Generic.List[string]
     if ($env:INOVANCE_IFA_MANUAL) { $ifaCandidates.Add($env:INOVANCE_IFA_MANUAL) }
     if ($localConfig -and $localConfig.ifaManual) { $ifaCandidates.Add([string]$localConfig.ifaManual) }
@@ -144,7 +193,7 @@ if (-not $IfaManual -and ($Scope -eq 'iFA' -or $Scope -eq 'All')) {
         if ($resolved -and (Test-Path -LiteralPath $resolved -PathType Leaf)) { $IfaManual = $resolved; break }
     }
     if (-not $IfaManual) {
-        throw '找不到 iFA 中文手册。请把它放到技能目录 docs\ 下，或用 -IfaManual 指定 iFA信息系统-中文_A20_20261216.pdf 的路径（也可设 INOVANCE_IFA_MANUAL），或把 -Scope 设为 EVO800。'
+        throw '找不到 iFA 中文手册。请把它放到技能目录 docs\ 下，或用 -IfaManual 指定 iFA信息系统-中文_A20_20261216.pdf 的路径（也可设 INOVANCE_IFA_MANUAL），或把 -Scope 设为 EVO800 / Hi80。'
     }
 }
 if ($IfaManual) { $IfaManual = Resolve-SkillPath $IfaManual }
@@ -193,13 +242,22 @@ $cacheDir = Join-Path ([IO.Path]::GetTempPath()) 'inovance-evo800-redundancy-cac
 if (-not (Test-Path -LiteralPath $cacheDir)) { [void](New-Item -ItemType Directory -Path $cacheDir -Force) }
 
 $docs = New-Object System.Collections.Generic.List[object]
-if ($Scope -eq 'EVO800' -or $Scope -eq 'All') {
+if ($needEvo800) {
     foreach ($f in (Get-ChildItem -LiteralPath $DocRoot -Filter '*.pdf' -File | Sort-Object Name)) {
-        $code = ($f.Name -split '-')[0]
+        $codeMatch = [regex]::Match($f.Name, '^\d+')
+        $code = if ($codeMatch.Success) { $codeMatch.Value } else { [IO.Path]::GetFileNameWithoutExtension($f.Name) }
         $docs.Add([pscustomobject]@{ Code = $code; File = $f })
     }
 }
-if ($Scope -eq 'iFA' -or $Scope -eq 'All') {
+if ($needHi80) {
+    # 19010446 是加密的产品保修卡，不是技术手册，跳过全文提取。
+    foreach ($f in (Get-ChildItem -LiteralPath $Hi80DocRoot -Filter '*.pdf' -File | Where-Object { $_.Name -notlike '19010446-*' } | Sort-Object Name)) {
+        $codeMatch = [regex]::Match($f.Name, '^\d+')
+        $code = if ($codeMatch.Success) { $codeMatch.Value } else { [IO.Path]::GetFileNameWithoutExtension($f.Name) }
+        $docs.Add([pscustomobject]@{ Code = $code; File = $f })
+    }
+}
+if ($needIfa) {
     $docs.Add([pscustomobject]@{ Code = 'IFA-CN'; File = (Get-Item -LiteralPath $IfaManual) })
 }
 
